@@ -56,7 +56,25 @@ def which_adb() -> str | None:
     if found:
         return found
     # Common emulator-bundled locations
-    candidates = [
+    candidates: list[Path] = []
+    # 本机 MuMu（当前安装）：优先 nx_device/<版本>/shell/adb —— daemon 稳定，
+    # nx_main/adb.exe 每次启动会重启 daemon 导致设备 offline，仅作兜底。
+    for root in (Path("D:/Program Files/MuMu"), Path("C:/Program Files/MuMu")):
+        nx_device = root / "nx_device"
+        if nx_device.is_dir():
+            candidates.extend(
+                d / "shell" / _ADB_BIN
+                for d in sorted(nx_device.glob("*"), reverse=True)
+                if d.is_dir()
+            )
+        candidates.append(root / "nx_main" / _ADB_BIN)
+    # 雷电：扫描常见根目录下的所有 LDPlayer* 版本目录（升级后自动适配）
+    for root in (Path("D:/leidian"), Path("C:/leidian")):
+        if root.is_dir():
+            candidates.extend(
+                d / _ADB_BIN for d in sorted(root.glob("LDPlayer*"), reverse=True) if d.is_dir()
+            )
+    candidates += [
         Path("C:/Program Files/LDPlayer") / _ADB_BIN,
         Path("C:/Program Files/Nox/bin") / _ADB_BIN,
         Path("C:/Program Files/MuMu") / _ADB_BIN,

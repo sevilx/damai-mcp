@@ -83,6 +83,21 @@ class DeviceManager:
             logger.warning(f"adb devices 失败: {exc}")
             return list(self._cache.values())
 
+        # 部分模拟器（如 MuMu）的 adb daemon 冷启动后设备会短暂处于 offline，
+        # 首次查询可能没有在线设备；等待片刻重试一次，避免误报“无设备”。
+        def _has_online(text: str) -> bool:
+            return any(
+                len(line.split()) >= 2 and line.split()[1] == "device"
+                for line in text.splitlines()
+            )
+
+        if not _has_online(result.stdout):
+            await asyncio.sleep(1.5)
+            try:
+                result = await adb("devices", "-l", check=False, timeout=10)
+            except ADBError:
+                pass
+
         new_cache: dict[str, DeviceInfo] = {}
         for line in result.stdout.splitlines()[1:]:
             line = line.strip()
